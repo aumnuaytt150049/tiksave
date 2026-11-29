@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TikSave - ดาวน์โหลดวิดีโอ TikTok ไร้ลายน้ำ</title>
+    
+    <!-- Google Fonts: Prompt -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'sans-serif'],
+                    },
+                    colors: {
+                        tikCyan: '#00f2fe',
+                        tikPink: '#fe0979',
+                        darkBg: '#0f172a',
+                        darkCard: '#1e293b',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* ปรับแต่ง Scrollbar และ Touch Feedback สำหรับมือถือ */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #00c6ff 0%, #fe0979 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .gradient-btn {
+            background: linear-gradient(135deg, #0ea5e9 0%, #ec4899 100%);
+            transition: all 0.2s ease;
+        }
+        .gradient-btn:active {
+            transform: scale(0.97);
+        }
+        /* แอนิเมชันหมุนตอนโหลด */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-darkBg dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-pink-500 selection:text-white">
+
+    <!-- Toast Notification (แทนการใช้ alert) -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-4 w-[90%] max-w-sm">
+        <div id="toastContent" class="bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-700/50 flex items-center gap-3 text-sm font-medium">
+            <i id="toastIcon" class="fa-solid fa-circle-info text-sky-400 text-lg"></i>
+            <span id="toastMessage">ข้อความแจ้งเตือน</span>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="w-full max-w-xl mx-auto px-4 pt-4 pb-10">
+        
+        <!-- 1. Header -->
+        <header class="flex items-center justify-between py-3 mb-4">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-2xl gradient-btn flex items-center justify-center text-white shadow-lg shadow-pink-500/20">
+                    <i class="fa-brands fa-tiktok text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight leading-none">
+                        Tik<span class="gradient-text">Save</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">ดาวน์โหลดไร้ลายน้ำ • ไร้โฆษณา</p>
+                </div>
+            </div>
+
+            <!-- ปุ่มสลับ Dark / Light Mode -->
+            <button id="themeToggle" aria-label="สลับโหมดสี" class="w-10 h-10 rounded-2xl bg-white dark:bg-darkCard border border-slate-200 dark:border-slate-700/80 flex items-center justify-center text-slate-600 dark:text-amber-400 shadow-sm active:scale-95 transition">
+                <i id="themeIcon" class="fa-solid fa-moon text-lg"></i>
+            </button>
+        </header>
+
+        <!-- 2. Hero Section & Input Box -->
+        <main>
+            <div class="bg-white dark:bg-darkCard rounded-3xl p-5 sm:p-6 shadow-sm border border-slate-200/80 dark:border-slate-800 mb-6">
+                <div class="text-center mb-5">
+                    <h2 class="text-lg sm:text-xl font-semibold mb-1">วางลิงก์วิดีโอ TikTok ที่นี่</h2>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">โหลดวิดีโอความชัดระดับ HD ไม่มีลายน้ำ และไฟล์เสียง MP3</p>
+                </div>
+
+                <!-- ช่องกรอก URL -->
+                <div class="relative mb-3">
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-link"></i>
+                    </div>
+                    <input 
+                        type="url" 
+                        id="urlInput" 
+                        placeholder="https://vt.tiktok.com/..." 
+                        autocomplete="off"
+                        class="w-full pl-10 pr-24 py-3.5 bg-slate-100 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 dark:focus:ring-pink-500 transition placeholder:text-slate-400"
+                    >
+                    
+                    <!-- ปุ่มวาง / ล้าง ด้านขวาในช่อง Input -->
+                    <div class="absolute inset-y-0 right-1.5 flex items-center">
+                        <button id="pasteBtn" type="button" class="px-3 py-1.5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 flex items-center gap-1.5 transition active:scale-95">
+                            <i class="fa-regular fa-paste text-sky-500"></i>
+                            <span>วางลิงก์</span>
+                        </button>
+                        <button id="clearBtn" type="button" class="hidden px-3 py-1.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 text-xs font-medium rounded-xl border border-rose-200 dark:border-rose-800/50 flex items-center gap-1 transition active:scale-95">
+                            <i class="fa-solid fa-xmark"></i>
+                            <span>ล้าง</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ปุ่มหลัก ดึงวิดีโอ -->
+                <button id="fetchBtn" type="button" class="w-full py-3.5 px-6 rounded-2xl gradient-btn text-white font-semibold text-base shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-cloud-arrow-down text-lg"></i>
+                    <span>ดึงวิดีโอ</span>
+                </button>
+
+                <!-- ปุ่มทดสอบตัวอย่าง (สำหรับดู UI หรือทดสอบระบบ) -->
+                <div class="mt-3 text-center">
+                    <button id="demoBtn" type="button" class="text-xs text-slate-400 hover:text-sky-500 dark:hover:text-pink-400 underline underline-offset-4 transition py-1">
+                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>ทดสอบดูตัวอย่างผลลัพธ์ (Demo)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 3. Loading State -->
+            <div id="loadingState" class="hidden bg-white dark:bg-darkCard rounded-3xl p-8 shadow-sm border border-slate-200/80 dark:border-slate-800 mb-6 text-center">
+                <div class="relative w-14 h-14 mx-auto mb-3 flex items-center justify-center">
+                    <div class="absolute inset-0 rounded-full bg-sky-500/20 animate-ping"></div>
+                    <div class="w-12 h-12 rounded-full gradient-btn flex items-center justify-center text-white shadow-md">
+                        <i class="fa-solid fa-spinner fa-spin text-xl"></i>
+                    </div>
+                </div>
+                <p class="font-medium text-sm">กำลังประมวลผลวิดีโอ...</p>
+                <p class="text-xs text-slate-400 mt-1">กรุณารอสักครู่ ระบบกำลังดึงไฟล์ความละเอียดสูงสุด</p>
+            </div>
+
+            <!-- Error / CORS Notice Box -->
+            <div id="errorBox" class="hidden bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-3xl p-5 mb-6">
+                <div class="flex items-start gap-3">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-500 text-xl mt-0.5"></i>
+                    <div class="flex-1">
+                        <h3 id="errorTitle" class="font-semibold text-sm text-amber-900 dark:text-amber-300">ไม่สามารถดึงข้อมูลวิดีโอได้</h3>
+                        <p id="errorDesc" class="text-xs text-amber-800/80 dark:text-amber-200/70 mt-1 leading-relaxed">
+                            ลิงก์อาจไม่ถูกต้อง วิดีโอถูกตั้งค่าเป็นส่วนตัว หรือเบราว์เซอร์บล็อกการเชื่อมต่อข้ามโดเมน (CORS)
+                        </p>
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            <button onclick="loadDemoData()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-medium rounded-xl transition">
+                                ดูตัวอย่างการทำงาน (Demo)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. Result Preview Card -->
+            <div id="resultCard" class="hidden bg-white dark:bg-darkCard rounded-3xl p-5 shadow-md border border-slate-200/80 dark:border-slate-800 mb-6 transition-all">
+                <!-- ข้อมูลผู้สร้างและรูปปก -->
+                <div class="flex gap-4 items-start mb-4">
+                    <div class="relative w-24 h-32 sm:w-28 sm:h-36 rounded-2xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 shadow-sm">
+                        <img id="videoCover" src="" alt="ภาพปกวิดีโอ" onerror="this.src='https://placehold.co/300x400/1e293b/ffffff?text=TikTok+Video'" class="w-full h-full object-cover">
+                        <div class="absolute bottom-1.5 right-1.5 bg-black/70 backdrop-blur-sm text-white text-[10px] px-1.5 py-0.5 rounded-md font-medium">
+                            <span id="videoDuration">00:15</span>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 min-w-0">
+                        <!-- ชื่อช่อง -->
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <img id="authorAvatar" src="" alt="โปรไฟล์" onerror="this.src='https://placehold.co/100x100/0ea5e9/ffffff?text=U'" class="w-6 h-6 rounded-full object-cover border border-slate-200 dark:border-slate-700">
+                            <span id="authorName" class="font-semibold text-sm truncate">@username</span>
+                        </div>
+
+                        <!-- คำบรรยายวิดีโอ -->
+                        <p id="videoTitle" class="text-xs text-slate-600 dark:text-slate-300 line-clamp-3 leading-relaxed mb-2.5">
+                            คำบรรยายวิดีโอจะแสดงที่นี่...
+                        </p>
+
+                        <!-- สถิติ ยอดวิว / ไลก์ -->
+                        <div class="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 mb-2.5">
+                            <span><i class="fa-solid fa-play text-sky-500 mr-1"></i><span id="playCount">0</span></span>
+                            <span><i class="fa-solid fa-heart text-pink-500 mr-1"></i><span id="likeCount">0</span></span>
+                        </div>
+
+                        <!-- ปุ่มคัดลอกคำบรรยาย -->
+                        <button id="copyCaptionBtn" type="button" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium rounded-xl flex items-center gap-1.5 transition active:scale-95">
+                            <i class="fa-regular fa-copy text-sky-500"></i>
+                            <span>คัดลอกคำบรรยาย</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- เส้นคั่น -->
+                <div class="h-px bg-slate-100 dark:bg-slate-800 my-4"></div>
+
+                <!-- ปุ่มตัวเลือกการดาวน์โหลด -->
+                <div class="space-y-2.5">
+                    <p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">เลือกไฟล์ที่ต้องการดาวน์โหลด:</p>
+                    
+                    <!-- ดาวน์โหลด HD -->
+                    <a id="dlHdBtn" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-3 px-4 rounded-2xl gradient-btn text-white font-medium text-sm flex items-center justify-between shadow-md shadow-pink-500/15">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-film"></i>
+                            <span>ดาวน์โหลดวิดีโอ (ไม่มีลายน้ำ)</span>
+                        </span>
+                        <span class="bg-white/20 px-2 py-0.5 rounded-lg text-xs font-semibold">MP4 • HD</span>
+                    </a>
+
+                    <!-- ดาวน์โหลด ปกติ (SD) -->
+                    <a id="dlSdBtn" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-medium text-sm flex items-center justify-between transition active:scale-[0.98]">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-video text-sky-500"></i>
+                            <span>ดาวน์โหลดวิดีโอ (ขนาดเล็ก)</span>
+                        </span>
+                        <span class="bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded-lg text-xs">MP4 • ปกติ</span>
+                    </a>
+
+                    <!-- ดาวน์โหลด MP3 -->
+                    <a id="dlMp3Btn" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-3 px-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-medium text-sm flex items-center justify-between transition active:scale-[0.98]">
+                        <span class="flex items-center gap-2.5">
+                            <i class="fa-solid fa-music text-pink-500"></i>
+                            <span>ดาวน์โหลดเฉพาะไฟล์เสียง</span>
+                        </span>
+                        <span class="bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded-lg text-xs">MP3</span>
+                    </a>
+                </div>
+
+                <!-- คำแนะนำการบันทึกบนมือถือ -->
+                <p class="text-[11px] text-center text-slate-400 mt-3.5">
+                    <i class="fa-solid fa-circle-info mr-1"></i>หากวิดีโอเปิดเล่นในหน้าใหม่ ให้กดปุ่มแชร์หรือจุด 3 จุด แล้วเลือก <b>"บันทึกวิดีโอ"</b>
+                </p>
+            </div>
+
+            <!-- 5. วิธีใช้งาน & เพิ่มไปยังหน้าจอโฮม (Mobile Guide) -->
+            <section class="space-y-4">
+                <!-- 3 ขั้นตอนง่ายๆ -->
+                <div class="bg-white dark:bg-darkCard rounded-3xl p-5 shadow-sm border border-slate-200/80 dark:border-slate-800">
+                    <h3 class="font-semibold text-sm mb-3.5 flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-400"></i>
+                        <span>วิธีดาวน์โหลดใน 3 ขั้นตอน</span>
+                    </h3>
+                    <div class="grid grid-cols-3 gap-2.5 text-center">
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60">
+                            <div class="w-8 h-8 rounded-full bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-400 font-bold text-xs flex items-center justify-center mx-auto mb-2">1</div>
+                            <p class="text-xs font-medium">คัดลอกลิงก์</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">กดแชร์ > คัดลอกลิงก์ในแอป TikTok</p>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60">
+                            <div class="w-8 h-8 rounded-full bg-pink-100 dark:bg-pink-950 text-pink-600 dark:text-pink-400 font-bold text-xs flex items-center justify-center mx-auto mb-2">2</div>
+                            <p class="text-xs font-medium">วางลิงก์</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">กดปุ่ม "วางลิงก์" ด้านบน</p>
+                        </div>
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60">
+                            <div class="w-8 h-8 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 font-bold text-xs flex items-center justify-center mx-auto mb-2">3</div>
+                            <p class="text-xs font-medium">ดาวน์โหลด</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">เลือกความชัดที่ต้องการได้เลย</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- กล่องทิปส์ Add to Home Screen -->
+                <div class="bg-gradient-to-br from-sky-500/10 to-pink-500/10 dark:from-sky-900/20 dark:to-pink-900/20 rounded-3xl p-5 border border-sky-200/60 dark:border-slate-700/80">
+                    <div class="flex items-center gap-2.5 mb-2">
+                        <div class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 flex items-center justify-center text-sky-500 shadow-sm">
+                            <i class="fa-solid fa-mobile-screen-button"></i>
+                        </div>
+                        <h3 class="font-semibold text-sm">ติดตั้งเป็นแอปบนมือถือ (ไม่ต้องโหลดผ่านสโตร์)</h3>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-3">
+                        คุณสามารถเพิ่มหน้านี้ไว้ที่หน้าจอหลักของมือถือเพื่อเปิดใช้งานได้ทันทีเหมือนแอปจริง:
+                    </p>
+                    <div class="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                        <div class="flex items-start gap-2 bg-white/70 dark:bg-slate-900/50 p-2.5 rounded-xl">
+                            <i class="fa-brands fa-apple text-base mt-0.5 text-slate-800 dark:text-white"></i>
+                            <div>
+                                <span class="font-semibold">iPhone (Safari):</span> แตะปุ่ม <span class="font-medium text-sky-600 dark:text-sky-400">แชร์ (Share)</span> ด้านล่าง แล้วเลือก <span class="font-medium">"เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen)</span>
+                            </div>
+                        </div>
+                        <div class="flex items-start gap-2 bg-white/70 dark:bg-slate-900/50 p-2.5 rounded-xl">
+                            <i class="fa-brands fa-android text-base mt-0.5 text-emerald-500"></i>
+                            <div>
+                                <span class="font-semibold">Android (Chrome):</span> แตะปุ่ม <span class="font-medium text-sky-600 dark:text-sky-400">จุด 3 จุด</span> มุมขวาบน แล้วเลือก <span class="font-medium">"เพิ่มลงในหน้าจอหลัก" (Add to Home screen)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 6. Footer -->
+    <footer class="py-6 text-center text-xs text-slate-400 dark:text-slate-500 border-t border-slate-200/60 dark:border-slate-800/60">
+        <p>TikSave • สร้างขึ้นเพื่อการใช้งานส่วนตัว ไม่มีโฆษณา ไม่มีป๊อปอัป</p>
+        <p class="mt-1 text-[11px]">โปรดเคารพลิขสิทธิ์ของเจ้าของผลงานต้นฉบับ</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // อ้างอิง DOM Elements
+        const htmlEl = document.documentElement;
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        
+        const urlInput = document.getElementById('urlInput');
+        const pasteBtn = document.getElementById('pasteBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const fetchBtn = document.getElementById('fetchBtn');
+        const demoBtn = document.getElementById('demoBtn');
+
+        const loadingState = document.getElementById('loadingState');
+        const errorBox = document.getElementById('errorBox');
+        const errorTitle = document.getElementById('errorTitle');
+        const errorDesc = document.getElementById('errorDesc');
+        const resultCard = document.getElementById('resultCard');
+
+        // Result Elements
+        const videoCover = document.getElementById('videoCover');
+        const videoDuration = document.getElementById('videoDuration');
+        const authorAvatar = document.getElementById('authorAvatar');
+        const authorName = document.getElementById('authorName');
+        const videoTitle = document.getElementById('videoTitle');
+        const playCount = document.getElementById('playCount');
+        const likeCount = document.getElementById('likeCount');
+        const copyCaptionBtn = document.getElementById('copyCaptionBtn');
+
+        const dlHdBtn = document.getElementById('dlHdBtn');
+        const dlSdBtn = document.getElementById('dlSdBtn');
+        const dlMp3Btn = document.getElementById('dlMp3Btn');
+
+        // --------------------------------------------------------
+        // 1. ระบบจัดการ Dark Mode / Light Mode
+        // --------------------------------------------------------
+        function initTheme() {
+            const savedTheme = localStorage.getItem('tiksave-theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+                htmlEl.classList.add('dark');
+                themeIcon.classList.replace('fa-moon', 'fa-sun');
+            } else {
+                htmlEl.classList.remove('dark');
+                themeIcon.classList.replace('fa-sun', 'fa-moon');
+            }
+        }
+
+        themeToggle.addEventListener('click', () => {
+            htmlEl.classList.toggle('dark');
+            const isDark = htmlEl.classList.contains('dark');
+            localStorage.setItem('tiksave-theme', isDark ? 'dark' : 'light');
+            
+            if (isDark) {
+                themeIcon.classList.replace('fa-moon', 'fa-sun');
+            } else {
+                themeIcon.classList.replace('fa-sun', 'fa-moon');
+            }
+        });
+
+        initTheme();
+
+        // --------------------------------------------------------
+        // 2. ระบบแจ้งเตือน Toast (แทน alert)
+        // --------------------------------------------------------
+        let toastTimeout;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMessage.textContent = message;
+            
+            // ตั้งค่าไอคอนตามประเภท
+            toastIcon.className = 'text-lg ';
+            if (type === 'success') {
+                toastIcon.className += 'fa-solid fa-circle-check text-emerald-400';
+            } else if (type === 'error') {
+                toastIcon.className += 'fa-solid fa-circle-exclamation text-rose-400';
+            } else {
+                toastIcon.className += 'fa-solid fa-circle-info text-sky-400';
+            }
+
+            toast.classList.remove('opacity-0', '-translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-4');
+            }, 3000);
+        }
+
+        // --------------------------------------------------------
+        // 3. จัดการช่อง Input (ปุ่มวางลิงก์ & ปุ่มล้าง)
+        // --------------------------------------------------------
+        function updateInputButtons() {
+            if (urlInput.value.trim().length > 0) {
+                pasteBtn.classList.add('hidden');
+                clearBtn.classList.remove('hidden');
+            } else {
+                pasteBtn.classList.remove('hidden');
+                clearBtn.classList.add('hidden');
+            }
+        }
+
+        urlInput.addEventListener('input', updateInputButtons);
+
+        pasteBtn.addEventListener('click', async () => {
+            try {
+                // อ่านค่าจาก Clipboard
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                    urlInput.value = text.trim();
+                    updateInputButtons();
+                    showToast('วางลิงก์เรียบร้อยแล้ว', 'success');
+                    // หากเป็นลิงก์ TikTok ให้เริ่มดึงข้อมูลอัตโนมัติ
+                    if (text.includes('tiktok.com')) {
+                        fetchTikTokVideo(text.trim());
+                    }
+                } else {
+                    showToast('ไม่พบข้อความในคลิปบอร์ด', 'info');
+                }
+            } catch (err) {
+                // กรณีเบราว์เซอร์บล็อกสิทธิ์ Clipboard
+                urlInput.focus();
+                showToast('กรุณากดค้างในช่องแล้วเลือก "วาง" (Paste)', 'info');
+            }
+        });
+
+        clearBtn.addEventListener('click', () => {
+            urlInput.value = '';
+            updateInputButtons();
+            resultCard.classList.add('hidden');
+            errorBox.classList.add('hidden');
+            urlInput.focus();
+        });
+
+        // --------------------------------------------------------
+        // 4. ฟังก์ชันแปลงตัวเลขยอดวิว/ไลก์ให้อ่านง่าย
+        // --------------------------------------------------------
+        function formatNumber(num) {
+            if (!num) return '0';
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return num.toString();
+        }
+
+        function formatDuration(seconds) {
+            if (!seconds) return '00:15';
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // --------------------------------------------------------
+        // 5. เชื่อมต่อ API ดึงข้อมูลวิดีโอ TikTok
+        // --------------------------------------------------------
+        async function fetchTikTokVideo(rawUrl) {
+            // สกัดเฉพาะ URL เผื่อผู้ใช้ก๊อปปี้ข้อความติดมาด้วย
+            const urlMatch = rawUrl.match(/(https?:\/\/[^\s]+)/g);
+            const cleanUrl = urlMatch ? urlMatch[0] : rawUrl.trim();
+
+            if (!cleanUrl || !cleanUrl.includes('tiktok.com')) {
+                showToast('กรุณาวางลิงก์วิดีโอ TikTok ที่ถูกต้อง', 'error');
+                return;
+            }
+
+            // ซ่อนผลลัพธ์เก่าและแสดง Loading
+            resultCard.classList.add('hidden');
+            errorBox.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+            fetchBtn.disabled = true;
+            fetchBtn.classList.add('opacity-70');
+
+            try {
+                // เรียกใช้ Public API (TikWM)
+                const apiUrl = `https://www.tikwm.com/api/?url=${encodeURIComponent(cleanUrl)}&hd=1`;
+                const response = await fetch(apiUrl);
+                
+                if (!response.ok) {
+                    throw new Error('การเชื่อมต่อเซิร์ฟเวอร์มีปัญหา');
+                }
+
+                const result = await response.json();
+
+                if (result.code === 0 && result.data) {
+                    renderVideoResult(result.data);
+                    showToast('ดึงข้อมูลวิดีโอสำเร็จ!', 'success');
+                } else {
+                    throw new Error(result.msg || 'ไม่พบข้อมูลวิดีโอ หรือวิดีโออาจตั้งเป็นส่วนตัว');
+                }
+
+            } catch (error) {
+                console.error('Fetch Error:', error);
+                loadingState.classList.add('hidden');
+                errorBox.classList.remove('hidden');
+                errorTitle.textContent = 'ไม่สามารถดึงวิดีโอจากลิงก์นี้ได้';
+                errorDesc.textContent = `สาเหตุ: ${error.message} (หากเปิดไฟล์แบบ Local หรือติดข้อจำกัด CORS ของเบราว์เซอร์ สามารถกดปุ่มด้านล่างเพื่อดูตัวอย่างการทำงานได้)`;
+            } finally {
+                loadingState.classList.add('hidden');
+                fetchBtn.disabled = false;
+                fetchBtn.classList.remove('opacity-70');
+            }
+        }
+
+        // แสดงผลการ์ดดาวน์โหลด
+        function renderVideoResult(data) {
+            videoCover.src = data.cover || data.origin_cover || '';
+            videoDuration.textContent = formatDuration(data.duration);
+            
+            const author = data.author || {};
+            authorAvatar.src = author.avatar || '';
+            authorName.textContent = author.unique_id ? `@${author.unique_id}` : (author.nickname || '@tiktok_user');
+            
+            videoTitle.textContent = data.title || 'ไม่มีคำบรรยายวิดีโอ';
+            playCount.textContent = formatNumber(data.play_count);
+            likeCount.textContent = formatNumber(data.digg_count);
+
+            // ตั้งค่าลิงก์ดาวน์โหลด
+            const hdUrl = data.hdplay || data.play || '#';
+            const sdUrl = data.play || '#';
+            const musicUrl = data.music || (data.music_info ? data.music_info.play : '#');
+
+            dlHdBtn.href = hdUrl;
+            dlSdBtn.href = sdUrl;
+            dlMp3Btn.href = musicUrl;
+
+            // หากเป็นโหมด Demo ให้แสดงแจ้งเตือนเมื่อกดโหลด
+            if (data.isDemo) {
+                [dlHdBtn, dlSdBtn, dlMp3Btn].forEach(btn => {
+                    btn.onclick = (e) => {
+                        e.preventDefault();
+                        showToast('นี่คือโหมดตัวอย่าง (Demo) กรุณาวางลิงก์จริงเพื่อดาวน์โหลด', 'info');
+                    };
+                });
+            } else {
+                [dlHdBtn, dlSdBtn, dlMp3Btn].forEach(btn => {
+                    btn.onclick = () => {
+                        showToast('กำลังเปิดไฟล์สำหรับดาวน์โหลด...', 'success');
+                    };
+                });
+            }
+
+            resultCard.classList.remove('hidden');
+            // เลื่อนหน้าจอลงมาหาผลลัพธ์อย่างนุ่มนวล
+            resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        // --------------------------------------------------------
+        // 6. โหมดทดสอบด้วยข้อมูลตัวอย่าง (Demo Fallback)
+        // --------------------------------------------------------
+        function loadDemoData() {
+            errorBox.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+            
+            urlInput.value = 'https://vt.tiktok.com/ZSYDemo123/';
+            updateInputButtons();
+
+            setTimeout(() => {
+                loadingState.classList.add('hidden');
+                renderVideoResult({
+                    isDemo: true,
+                    cover: 'https://placehold.co/360x640/0f172a/38bdf8?text=TikSave+HD+Preview',
+                    duration: 28,
+                    author: {
+                        unique_id: 'thailand_travel',
+                        avatar: 'https://placehold.co/100x100/ec4899/ffffff?text=TH'
+                    },
+                    title: 'บรรยากาศยามเย็นริมทะเลสวยมากกก 🌊✨ #เที่ยวไทย #ทะเล #บรรยากาศดี #fyp',
+                    play_count: 1250000,
+                    digg_count: 84200,
+                    hdplay: '#',
+                    play: '#',
+                    music: '#'
+                });
+                showToast('แสดงตัวอย่างหน้าตาดาวน์โหลดเรียบร้อย', 'info');
+            }, 600);
+        }
+
+        // Event Listeners สำหรับปุ่มต่างๆ
+        fetchBtn.addEventListener('click', () => {
+            fetchTikTokVideo(urlInput.value);
+        });
+
+        urlInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                fetchTikTokVideo(urlInput.value);
+            }
+        });
+
+        demoBtn.addEventListener('click', loadDemoData);
+
+        // คัดลอกคำบรรยาย (รองรับ iframe และมือถือ)
+        copyCaptionBtn.addEventListener('click', () => {
+            const textToCopy = videoTitle.textContent;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast('คัดลอกคำบรรยายแล้ว!', 'success');
+            } catch (err) {
+                showToast('ไม่สามารถคัดลอกได้', 'error');
+            }
+            document.body.removeChild(tempInput);
+        });
+    </script>
+</body>
+</html>
